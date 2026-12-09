@@ -60,7 +60,7 @@ EXPECTED = {"renderer": "Profile Renderer", "vendor": "Profile Vendor", "units":
 
 @unittest.skipUnless((ROOT / "dist/js").is_file(), "build the native runtime first")
 class ProfileInheritanceTests(unittest.TestCase):
-    def probe(self, context, window="window"):
+    def probe(self, context, window="window", expected=EXPECTED):
         context.set("profileProbe", PROBE)
         context.eval(f"{window}.eval(profileProbe)")
         result = None
@@ -69,7 +69,7 @@ class ProfileInheritanceTests(unittest.TestCase):
             result = context.eval(f"{window}.profileResult")
             if result is not None:
                 break
-        self.assertEqual(result, EXPECTED)
+        self.assertEqual(result, expected)
 
     def test_initial_and_nested_about_blank_frames_use_the_configured_owners(self):
         with Context(shell=ROOT / "dist/js") as context:
@@ -95,6 +95,11 @@ class ProfileInheritanceTests(unittest.TestCase):
                 context.advance(10)
                 if context.eval("frames[0].document.querySelectorAll('iframe').length"):
                     break
+            # A configured grant remains subject to the iframe's Permissions Policy.
+            denied = dict(EXPECTED, permission="denied", position=1)
+            self.probe(context, "frames[0]", expected=denied)
+            self.probe(context, "frames[0].frames[0]", expected=denied)
+            context.eval("document.querySelector('iframe').allow='geolocation'")
             self.probe(context, "frames[0]")
             self.probe(context, "frames[0].frames[0]")
             context.eval("document.querySelector('iframe').src='https://other.test/child#replacement'")
