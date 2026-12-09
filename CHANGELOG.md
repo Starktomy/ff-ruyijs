@@ -3,7 +3,105 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.5] - 2026-11-26
+
+### Fixed
+
+- DataDome's device check (#54: rendezvousparis.hermes.com re-challenged with `t=bv` after the slider passed,
+  so `/client/register` stayed 403 with a valid `datadome` cookie) reads values computed from random inputs
+  and compares them with what Firefox computes. These now match Firefox 160:
+  - a math function in a colour channel computes to its value: `color: rgb(calc(var(--a) + var(--b) * 2), …)`
+    reads `rgb(…)` numbers instead of failing;
+  - getComputedStyle's `transform` is Firefox's matrix: `perspective()`/`rotate3d()`/`scale3d()`/`rotateX()`
+    are composed in Gecko's float arithmetic and printed with its 6 significant digits;
+  - a scroll container's resolved `height`/`width` includes its scrollbar (`overflow: scroll` on a 15 px box);
+  - `new Blob([...], {endings: "native"})` writes CRLF when the presented platform is Windows, LF elsewhere.
+- Every page script is parsed in full, with a budget per document, as Firefox's ScriptLoader does; lazy
+  parsing reported a syntax error in an inner function only when that function first ran.
+- `window.controllers`, `Controllers` and `Components` resolve as in a Firefox release build.
+- `HTMLMediaElement` and `HTMLVideoElement` carry Firefox's members and values
+  (`ci/media_element_members_check.py`).
+- WebGL `getContextAttributes()` reports what the creating `getContext()` asked for
+  (`ci/webgl_context_attributes_check.py`).
+- An iframe's permission states follow Permissions Policy: a cross-origin frame answers `denied` for
+  `microphone`/`camera`/`geolocation`/… unless its container allows the feature, and `denied` for
+  notifications and persistent storage, as Firefox's PermissionDelegateHandler.
+- `getImageData` rounds the un-premultiplied channels as Firefox (Swizzle.cpp), where it truncated: a
+  semi-transparent pixel read one less (`ci/canvas_unpremultiply_check.py`).
+- MouseEvent `pageX`/`offsetX`/`layerX` come from the target's layout (scroll position, padding edge,
+  closest layer) instead of copying the client point; a script-made event follows Firefox (page point before
+  dispatch, `layerX` 0, 0 for a target that is not a node). PointerEvent tilt/angle defaults and
+  `getCoalescedEvents()` follow Firefox (`ci/mouse_event_coordinates_check.py`).
+
+## [0.4.4] - 2026-11-24
+
+### Fixed
+
+- A host whose DNS answer leads with an unreachable address no longer costs a connect timeout per dead
+  address. The Necko helper tried the resolved addresses strictly one after another, each with the whole
+  remaining request budget, so on a network without a working IPv6 route a host with two AAAA records took
+  42 s to reach — a page `curl` fetches in 0.3 s — and a request whose `http_timeout` was shorter failed
+  outright. The attempts now start 250 ms apart and alternate between address families, the first
+  established connection wins and the others are cancelled: the same page loads in 0.9 s, and a slow but
+  working address still wins on its own. The request budget bounds every attempt as before, and each
+  in-flight attempt holds its own transport reservation. This covers the Windows and Linux helper
+  (`connection_control.open_socket`) and the macOS direct HTTPS client (`necko/core_client.py`).
+  `RUYIJS_CONNECT_STAGGER` and `RUYIJS_CONNECT_CONCURRENCY` tune the delay and the number of attempts at
+  once. `ci/connect_fallback_check.py` checks the module the runtime ships with a black-holed address and a
+  loopback listener, so it does not depend on the host's own IPv6.
+
+### Added
+
+- `Context.set_document_start_script(source)`: runs `source` in every document the Context builds — the
+  `load_page`/`navigate` document, each document a later navigation or reload creates, and every frame —
+  before that document's first script. A page that replaces an API in its own first script, or whose error
+  only appears in a document a navigation replaced, can now be observed; before this a host could only reach
+  a document after its scripts had run (#53). It is host code: its own failure is recorded in the console log
+  (method `documentStart`) and the page loads normally. `""` removes it.
+- A logged Error now reads `TypeError: bad thing` in `console_log()`, where it read `[object Error]`, and its
+  record carries the stack of where the Error was constructed — the only trace of an Error a page logs
+  without throwing (#53). Both are read from the engine's Error object, so logging still runs no page code: a
+  replaced `name`, a `message` getter or a `toString` is never called. `ci/diagnostics_check.py` checks both.
+
+## [0.4.3] - 2026-11-22
+
+### Fixed
+
+- A profile set with `configure_fingerprint()` reached only the main document's WebGL, WebGPU and media
+  owners: every iframe (about:blank, same-origin, cross-origin, nested) reported the default GPU
+  (GTX 980), `requestAdapter()` returned null and `enumerateDevices()` the default list; a Worker started
+  by an iframe also lost the permissions, canvas, fonts, audio, RTC and media-feature groups, and the
+  document after a top-level navigation lost the media group (#51). Each new document now clones every
+  configured group of its creator (or of the document it replaces) into its own realm before its owners
+  bind; constructors, prototypes and objects stay per realm. `ci/frame_profile_check.py` reads the
+  profile from page script in 13 realms.
+- A cross-origin `WindowProxy` refused its child frames: `w[0]`, `w.frames[i]`, `w.length` loops and
+  `parent.frames[name]` threw `SecurityError: Permission denied to access property "symbol"`, which
+  broke handshakes that walk a cross-origin parent's frames (reCAPTCHA v2 anchor/bframe) (#52). It now
+  answers as Firefox 160 does: indexed and named child access, `[[OwnPropertyKeys]]` (child indices,
+  then the members, `then` and the three symbols), accessor descriptors for the cross-origin attributes
+  (`get length`, `set location`, set-only `Location.href`), the SecurityError texts (`property 2`,
+  `property Symbol.iterator`), and `top`/`parent`/`length`/`closed`/`opener` read from the window
+  itself, so a page-replaced `window.length` or `window.opener` no longer reaches a cross-origin
+  caller. Same-origin named access (`window.frameName`) returned the raw child window even when the
+  child was cross-origin; it now returns the child's `WindowProxy`. An iframe's `window.name` is its
+  `name` attribute (and follows changes of it), as in Firefox, and named access matches that name.
+  `ci/cross_origin_window_check.py` compares 196 rows with Firefox 160.
+- `iframe.sandbox = "..."`, `element.classList = "..."` and `element.part = "..."` were dropped: the
+  three DOMTokenList attributes had getters only, not WebIDL `[PutForwards=value]` setters. reCAPTCHA
+  (v2 and Enterprise) creates its anchor and bframe iframes with `iframe.sandbox = "allow-forms
+  allow-popups allow-same-origin allow-scripts allow-top-navigation"`, so both frames ran without
+  `allow-scripts`, no script ran in them, and the page's reCAPTCHA code failed with
+  `TypeError: can't access property "postMessage", m is undefined` (#52). `sandbox` is also
+  `[SameObject]`, `sandbox.supports()` checks Firefox's keyword list, `classList`/`part.supports()`
+  throw Firefox's TypeError, and `DOMTokenList.value = null` gives `"null"`. `ci/token_list_check.py`
+  (16 rows measured in Firefox 160).
+- A dedicated Worker could not transfer a `MessagePort` to its page or receive one from it
+  (`postMessage(data, [port])` threw a DataCloneError inside the worker process). reCAPTCHA's
+  `webworker.js` posts a port to the anchor frame and the anchor waits five seconds for it, so every
+  challenge failed with `Error: Timed out.` before building its bframe (#52). Ports now cross the
+  worker pipe both ways and stay entangled with their peer; a port already transferred throws
+  DataCloneError as in Firefox. `ci/worker_port_check.py` (Firefox 160 rows).
 
 ## [0.4.2] - 2026-11-20
 

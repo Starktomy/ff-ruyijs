@@ -15,8 +15,9 @@ class EvaluationControl:
         to_py=False keeps DOM/class/function references; True labels top-level
         references. Ordinary containers become Python values in both modes.
 
-        Host code can inspect cross-origin documents and closed shadow roots.
-        Page functions called by host code retain their own access rules.
+        The code runs with host privilege: cross-origin frames are readable
+        from it (contentDocument, their globals). Functions of the page it
+        calls, and page scripts, keep the browser's cross-origin rules.
         """
         if name is not _TYPED:
             if filename != "<eval>":

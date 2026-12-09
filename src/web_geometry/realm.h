@@ -96,6 +96,13 @@ class Realm final {
   // Content box in viewport coordinates, for the embedding frame's screen origin.
   bool MeasureContentRect(JS::HandleObject, std::array<double, 4>*, bool* present);
   bool MeasureOffset(JS::HandleObject, document_model::OffsetGeometry*);
+  // MouseEvent coordinates of a client point (x, y) for `target`:
+  // query 0 page (plus the document scroll), 1 offset (from the target's
+  // padding edge, in app units rounded as nsLayoutUtils does), 2 layer (from
+  // the closest positioned or scrolled box, else the scrolled root). An
+  // element without a box leaves *out untouched.
+  bool EventCoordinates(JS::HandleObject target, int query, double x, double y,
+                        std::array<double, 2>* out);
   bool HitTestPoint(JS::HandleObject root_element, double x, double y, bool all,
                     std::vector<document_model::NodeKey>* out);
   // The used box of an element for getComputedStyle resolved values (#42):
@@ -104,6 +111,9 @@ class Realm final {
   // an element without a box (not rendered, display:none, inline).
   struct UsedBox {
     double width = 0, height = 0;
+    // A scroll container's scrollbar room (vertical bar's width, horizontal
+    // bar's height) inside the padding box, never more than the box has.
+    std::array<double, 2> scrollbar{};
     std::array<double, 4> padding{}, margin{}, border{};
     std::array<double, 4> inset{};
   };

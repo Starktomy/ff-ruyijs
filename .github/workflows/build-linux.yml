@@ -231,6 +231,10 @@ jobs:
             load_timer_check engine_check selection_check cascade_collection_check \
             node_getter_check timer_scaling_check dom_id_index_check dom_tag_ns_check \
             dom_id_fastpath_check worker_blob_message_check computed_style_check \
-            hit_test_and_live_range_check flex_nesting_check net_log_check http_timeout_check; do
+            hit_test_and_live_range_check flex_nesting_check net_log_check http_timeout_check \
+            frame_profile_check cross_origin_window_check token_list_check worker_port_check \
+            diagnostics_check connect_fallback_check canvas_unpremultiply_check \
+            media_element_members_check script_full_parse_check webgl_context_attributes_check \
+            mouse_event_coordinates_check; do
             /tmp/wheel-test/bin/python "$GITHUB_WORKSPACE/ci/$check.py"
           done
