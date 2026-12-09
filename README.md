@@ -81,7 +81,7 @@ git clone --recurse-submodules https://github.com/cutetailbud/ff-ruyijs
 
 The `firefox/` submodule is the official Firefox 160.0 release (`mozilla-firefox/firefox` at `FIREFOX_160_0_RELEASE`, a shallow clone). The workflows that build the PyPI wheels are the reference for a local build: [`.github/workflows/wheels.yml`](.github/workflows/wheels.yml) runs `ci/firefox/build.sh js|browser|toolchain` and `tools/build.py` on Windows and macOS, and the steps of `ci/linux/build.sh` on Linux.
 
-Pushing a `v<version>` tag matching `pyproject.toml` automatically publishes a GitHub Release after all three platform builds and installation checks pass. The release includes the three wheels, the Windows runtime archive and manifest, and `SHA256SUMS`. Main-branch pushes and manual runs on branches produce build artifacts; manual runs on version tags also publish a release.
+Pushing a `v<version>` tag matching `pyproject.toml` automatically publishes a GitHub Release after the Windows and Linux builds and installation checks pass. The release includes both wheels, the Windows runtime archive and manifest, and `SHA256SUMS`. macOS release builds are temporarily paused due to hosted runner availability. Main-branch pushes and manual runs on branches produce build artifacts; manual runs on version tags also publish a release.
 
 ## 🚀 Quick start
 
