@@ -81,6 +81,8 @@ git clone --recurse-submodules https://github.com/cutetailbud/ff-ruyijs
 
 子模块 `firefox/` 就是官方 Firefox 160.0 发布版（`mozilla-firefox/firefox` 的 `FIREFOX_160_0_RELEASE`，浅克隆）。构建 PyPI wheel 的工作流就是本地构建的参照：[`.github/workflows/wheels.yml`](.github/workflows/wheels.yml) 在 Windows 和 macOS 上运行 `ci/firefox/build.sh js|browser|toolchain` 与 `tools/build.py`，在 Linux 上依次运行 `ci/linux/build.sh` 的各个步骤。
 
+推送与 `pyproject.toml` 版本一致的 `v<版本号>` tag 后，三个平台的构建和安装检查全部通过才会自动发布 GitHub Release。附件包含三平台 wheel、Windows 运行时压缩包和清单，以及 `SHA256SUMS`。main 分支推送和在分支上手动运行只生成构建产物；在版本 tag 上手动运行也会发布 Release。
+
 ## 🚀 快速开始
 
 **1 · 打开上下文，执行 JavaScript。** 同一上下文内，变量和函数在多次 `eval` 之间保留。
